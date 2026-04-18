@@ -1,7 +1,7 @@
 <?php
 /*
 Plugin Name: metadata_display
-Version: 1.0
+Version: 1.2
 Description: Affiche toutes les métadonnées (Piwigo, EXIF, XMP) d'une photo dans un popup
 Plugin URI:
 Author: Charles69
@@ -12,6 +12,10 @@ Has Settings: webmaster
 //================== VERSIONS ===============================
 // historique des versions
 /*
+version 1.2 - 18/04/2026
+  ajouté section "Géolocalisation GPS" avec coordonnées DMS + liens OpenStreetMap/Google Maps
+  ajouté section "Visages tagués" dans le popup (formats MPReg, MWG-RS, Lightroom)
+
 version 1.1 - 18/04/2026
   corrigé erreur sur chargt JQuery
 
@@ -157,12 +161,157 @@ WHERE id = ' . intval($params['image_id']);
   // --- XMP brut ---
   $xmp_raw = metadisplay_extract_xmp($image_path);
 
+  // --- Tags visages (extraits du XMP) ---
+  $faces = metadisplay_extract_faces($xmp_raw);
+
+  // --- Géolocalisation (extraite de l'EXIF GPS) ---
+  $gps = metadisplay_extract_gps($image_path);
+
   return array(
     'image_id' => intval($params['image_id']),
     'piwigo'   => $piwigo,
     'exif'     => $exif,
+    'faces'    => $faces,
+    'gps'      => $gps,
     'xmp_raw'  => $xmp_raw,
   );
+}
+
+// ==================== EXTRACTION GPS ====================
+
+function metadisplay_extract_gps($image_path)
+{
+  if (!function_exists('exif_read_data')) return null;
+
+  $exif = @exif_read_data($image_path, 'GPS');
+  if (!$exif || !isset($exif['GPSLatitude']) || !isset($exif['GPSLongitude'])) return null;
+
+  $lat = metadisplay_gps_rational_to_decimal($exif['GPSLatitude']);
+  $lon = metadisplay_gps_rational_to_decimal($exif['GPSLongitude']);
+  if ($lat === null || $lon === null) return null;
+
+  $lat_ref = isset($exif['GPSLatitudeRef'])  ? $exif['GPSLatitudeRef']  : 'N';
+  $lon_ref = isset($exif['GPSLongitudeRef']) ? $exif['GPSLongitudeRef'] : 'E';
+  if ($lat_ref === 'S') $lat = -$lat;
+  if ($lon_ref === 'W') $lon = -$lon;
+
+  $result = array(
+    'lat'     => round($lat, 7),
+    'lon'     => round($lon, 7),
+    'lat_dms' => metadisplay_decimal_to_dms($lat, $lat >= 0 ? 'N' : 'S'),
+    'lon_dms' => metadisplay_decimal_to_dms($lon, $lon >= 0 ? 'E' : 'O'),
+  );
+
+  if (isset($exif['GPSAltitude'])) {
+    $parts = explode('/', $exif['GPSAltitude']);
+    if (count($parts) === 2 && $parts[1] != 0) {
+      $alt = round($parts[0] / $parts[1], 1);
+      $alt_ref = isset($exif['GPSAltitudeRef']) ? intval($exif['GPSAltitudeRef']) : 0;
+      if ($alt_ref === 1) $alt = -$alt;
+      $result['altitude'] = $alt . ' m';
+    }
+  }
+
+  return $result;
+}
+
+function metadisplay_gps_rational_to_decimal($coord)
+{
+  if (!is_array($coord) || count($coord) !== 3) return null;
+  $val = 0;
+  $divisors = array(1, 60, 3600);
+  foreach ($coord as $i => $frac) {
+    $parts = explode('/', (string)$frac);
+    $num = count($parts) === 2 && $parts[1] != 0 ? $parts[0] / $parts[1] : floatval($frac);
+    $val += $num / $divisors[$i];
+  }
+  return $val;
+}
+
+function metadisplay_decimal_to_dms($decimal, $ref)
+{
+  $abs = abs($decimal);
+  $deg = floor($abs);
+  $min = floor(($abs - $deg) * 60);
+  $sec = round((($abs - $deg) * 60 - $min) * 60, 1);
+  return $deg . '°' . $min . '\'' . $sec . '"' . $ref;
+}
+
+// ==================== EXTRACTION VISAGES ====================
+
+function metadisplay_extract_faces($xmp)
+{
+  if (!$xmp) return array();
+  $faces = array();
+
+  // Format MPReg (Windows/Microsoft)
+  if (preg_match_all('/<MPReg:PersonDisplayName>([^<]+)<\/MPReg:PersonDisplayName>/i', $xmp, $names) &&
+      preg_match_all('/<MPReg:Rectangle>([^<]+)<\/MPReg:Rectangle>/i', $xmp, $rects)) {
+    $count = min(count($names[1]), count($rects[1]));
+    for ($i = 0; $i < $count; $i++) {
+      $coords = array_map('trim', explode(',', $rects[1][$i]));
+      if (count($coords) === 4) {
+        $faces[] = array(
+          'nom'     => trim($names[1][$i]),
+          'x'       => floatval($coords[0]),
+          'y'       => floatval($coords[1]),
+          'w'       => floatval($coords[2]),
+          'h'       => floatval($coords[3]),
+          'methode' => 'MPReg',
+        );
+      }
+    }
+  }
+
+  // Format MWG-RS avec balises (Digikam, XnView…)
+  if (preg_match_all('/<mwg-rs:Name>([^<]+)<\/mwg-rs:Name>/i', $xmp, $mwg_names)) {
+    preg_match_all('/<stArea:x>([^<]+)<\/stArea:x>/i', $xmp, $xs);
+    preg_match_all('/<stArea:y>([^<]+)<\/stArea:y>/i', $xmp, $ys);
+    preg_match_all('/<stArea:w>([^<]+)<\/stArea:w>/i', $xmp, $ws);
+    preg_match_all('/<stArea:h>([^<]+)<\/stArea:h>/i', $xmp, $hs);
+    $count = min(count($mwg_names[1]), count($xs[1]), count($ys[1]), count($ws[1]), count($hs[1]));
+    for ($i = 0; $i < $count; $i++) {
+      $nom = trim($mwg_names[1][$i]);
+      $already = false;
+      foreach ($faces as $f) { if ($f['nom'] === $nom) { $already = true; break; } }
+      if (!$already) {
+        $faces[] = array(
+          'nom'     => $nom,
+          'x'       => floatval($xs[1][$i]),
+          'y'       => floatval($ys[1][$i]),
+          'w'       => floatval($ws[1][$i]),
+          'h'       => floatval($hs[1][$i]),
+          'methode' => 'MWG-RS',
+        );
+      }
+    }
+  }
+
+  // Format MWG-RS avec attributs (Lightroom)
+  if (preg_match_all('/mwg-rs:Name="([^"]+)"/i', $xmp, $mwg_names)) {
+    preg_match_all('/stArea:x="([^"]+)"/i', $xmp, $xs);
+    preg_match_all('/stArea:y="([^"]+)"/i', $xmp, $ys);
+    preg_match_all('/stArea:w="([^"]+)"/i', $xmp, $ws);
+    preg_match_all('/stArea:h="([^"]+)"/i', $xmp, $hs);
+    $count = min(count($mwg_names[1]), count($xs[1]), count($ys[1]), count($ws[1]), count($hs[1]));
+    for ($i = 0; $i < $count; $i++) {
+      $nom = trim($mwg_names[1][$i]);
+      $already = false;
+      foreach ($faces as $f) { if ($f['nom'] === $nom) { $already = true; break; } }
+      if (!$already) {
+        $faces[] = array(
+          'nom'     => $nom,
+          'x'       => floatval($xs[1][$i]),
+          'y'       => floatval($ys[1][$i]),
+          'w'       => floatval($ws[1][$i]),
+          'h'       => floatval($hs[1][$i]),
+          'methode' => 'MWG-RS',
+        );
+      }
+    }
+  }
+
+  return $faces;
 }
 
 // ==================== EXTRACTION XMP ====================

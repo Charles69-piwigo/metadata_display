@@ -1,4 +1,4 @@
-// metadata_display v1.0
+// metadata_display v1.3
 
 (function() {
   'use strict';
@@ -46,6 +46,46 @@
         $.each(r.exif, function(section, fields) {
           html += buildSection('EXIF — ' + section, buildTableFlat(fields));
         });
+      }
+
+      // === Géolocalisation ===
+      if (r.gps && r.gps.lat !== undefined) {
+        var g = r.gps;
+        var osmUrl = 'https://www.openstreetmap.org/?mlat=' + g.lat + '&mlon=' + g.lon + '&zoom=15';
+        var gMapUrl = 'https://maps.google.com/?q=' + g.lat + ',' + g.lon;
+        var gpsHtml = '<table class="metadisplay-table">'
+          + '<tr><td class="metadisplay-key">Latitude</td><td class="metadisplay-val">' + escHtml(g.lat_dms) + ' <span class="metadisplay-decimal">(' + g.lat + ')</span></td></tr>'
+          + '<tr><td class="metadisplay-key">Longitude</td><td class="metadisplay-val">' + escHtml(g.lon_dms) + ' <span class="metadisplay-decimal">(' + g.lon + ')</span></td></tr>';
+        if (g.altitude) {
+          gpsHtml += '<tr><td class="metadisplay-key">Altitude</td><td class="metadisplay-val">' + escHtml(g.altitude) + '</td></tr>';
+        }
+        gpsHtml += '</table>'
+          + '<div class="metadisplay-gps-links">'
+          + '<a href="' + escHtml(osmUrl) + '" target="_blank" rel="noopener" class="metadisplay-map-link">🗺 OpenStreetMap</a>'
+          + '<a href="' + escHtml(gMapUrl) + '" target="_blank" rel="noopener" class="metadisplay-map-link">📍 Google Maps</a>'
+          + '</div>';
+        html += buildSection('Géolocalisation GPS', gpsHtml);
+      }
+
+      // === Visages tagués ===
+      if (r.faces && r.faces.length > 0) {
+        var facesHtml = '<table class="metadisplay-table metadisplay-faces">';
+        facesHtml += '<tr class="metadisplay-faces-header">'
+                   + '<th>Nom</th><th>Centre X</th><th>Centre Y</th><th>Largeur</th><th>Hauteur</th>'
+                   + '</tr>';
+        $.each(r.faces, function(i, face) {
+          var cx = Math.round((face.x + face.w / 2) * 100);
+          var cy = Math.round((face.y + face.h / 2) * 100);
+          facesHtml += '<tr>'
+            + '<td class="metadisplay-face-name">' + escHtml(face.nom) + '</td>'
+            + '<td class="metadisplay-val">' + cx + '%</td>'
+            + '<td class="metadisplay-val">' + cy + '%</td>'
+            + '<td class="metadisplay-val">' + Math.round(face.w * 100) + '%</td>'
+            + '<td class="metadisplay-val">' + Math.round(face.h * 100) + '%</td>'
+            + '</tr>';
+        });
+        facesHtml += '</table>';
+        html += buildSection('Visages tagués (' + r.faces.length + ')', facesHtml);
       }
 
       // === XMP brut (repliable) ===
