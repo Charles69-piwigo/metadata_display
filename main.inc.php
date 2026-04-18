@@ -12,9 +12,11 @@ Has Settings: webmaster
 //================== VERSIONS ===============================
 // historique des versions
 /*
+version 1.1 - 18/04/2026
+  corrigé erreur sur chargt JQuery
+
 version 1.0 - 18/04/2026
   affiche un bouton i (info) qui affiche les métadonnées de la photo
-
 */
 
 

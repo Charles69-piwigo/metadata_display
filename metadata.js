@@ -1,9 +1,11 @@
 // metadata_display v1.0
 
-(function($) {
+(function() {
   'use strict';
 
-  $(document).ready(function() {
+  function init() {
+    var $ = window.jQuery;
+    if (!$) return false;
 
     $(document).on('click', '#metadisplay_btn', function(e) {
       e.preventDefault();
@@ -112,5 +114,14 @@
         .replace(/"/g, '&quot;');
     }
 
-  });
-})(jQuery);
+    return true;
+  }
+
+  if (!init()) {
+    document.addEventListener('DOMContentLoaded', function() {
+      if (!init()) {
+        window.addEventListener('load', init);
+      }
+    });
+  }
+})();
