@@ -1,4 +1,4 @@
-// metadata_display v1.3
+// metadata_display
 
 (function() {
   'use strict';
@@ -40,6 +40,11 @@
 
       // === Section Piwigo ===
       html += buildSection('Piwigo', buildTableFlat(r.piwigo));
+
+      // === Section IPTC ===
+      if (r.iptc && Object.keys(r.iptc).length > 0) {
+        html += buildSection('IPTC', buildTableFlat(r.iptc));
+      }
 
       // === Sections EXIF ===
       if (r.exif) {

@@ -1,8 +1,8 @@
 <?php
 /*
 Plugin Name: metadata_display
-Version: 1.2
-Description: Affiche toutes les métadonnées (Piwigo, EXIF, XMP) d'une photo dans un popup
+Version: 1.3
+Description: Affiche toutes les métadonnées (Piwigo, IPTC , EXIF, XMP) d'une photo dans un popup
 Plugin URI:
 Author: Charles69
 Author URI:
@@ -12,6 +12,10 @@ Has Settings: webmaster
 //================== VERSIONS ===============================
 // historique des versions
 /*
+version 1.3 - 20/04/2026
+  ajouté IPTC
+  modifé : remplacement des nombres standards par le texte correspondant
+
 version 1.2 - 18/04/2026
   ajouté section "Géolocalisation GPS" avec coordonnées DMS + liens OpenStreetMap/Google Maps
   ajouté section "Visages tagués" dans le popup (formats MPReg, MWG-RS, Lightroom)
@@ -152,7 +156,7 @@ WHERE id = ' . intval($params['image_id']);
           }
           // Ignorer les champs qui semblent binaires
           if (mb_strlen($str, 'UTF-8') > 500 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $str)) continue;
-          $exif[$section][$key] = $str;
+          $exif[$section][$key] = metadisplay_translate_exif_value($key, $str);
         }
       }
     }
@@ -167,10 +171,14 @@ WHERE id = ' . intval($params['image_id']);
   // --- Géolocalisation (extraite de l'EXIF GPS) ---
   $gps = metadisplay_extract_gps($image_path);
 
+  // --- IPTC ---
+  $iptc = metadisplay_extract_iptc($image_path);
+
   return array(
     'image_id' => intval($params['image_id']),
     'piwigo'   => $piwigo,
     'exif'     => $exif,
+    'iptc'     => $iptc,
     'faces'    => $faces,
     'gps'      => $gps,
     'xmp_raw'  => $xmp_raw,
@@ -312,6 +320,208 @@ function metadisplay_extract_faces($xmp)
   }
 
   return $faces;
+}
+
+// ==================== TRADUCTION VALEURS EXIF STANDARD ====================
+
+function metadisplay_translate_exif_value($key, $val)
+{
+  static $maps = array(
+    'Orientation' => array(
+      1 => 'Normal',
+      2 => 'Miroir horizontal',
+      3 => 'Rotation 180°',
+      4 => 'Miroir vertical',
+      5 => 'Miroir + rotation 270°',
+      6 => 'Rotation 90°',
+      7 => 'Miroir + rotation 90°',
+      8 => 'Rotation 270°',
+    ),
+    'ResolutionUnit' => array(
+      1 => 'Sans unité',
+      2 => 'Pouces',
+      3 => 'cm',
+    ),
+    'YCbCrPositioning' => array(
+      1 => 'Centré',
+      2 => 'Co-sité',
+    ),
+    'ExposureProgram' => array(
+      0 => 'Non défini',
+      1 => 'Manuel',
+      2 => 'Normal (Auto)',
+      3 => 'Priorité ouverture',
+      4 => 'Priorité vitesse',
+      5 => 'Profondeur de champ',
+      6 => 'Action',
+      7 => 'Portrait',
+      8 => 'Paysage',
+    ),
+    'MeteringMode' => array(
+      0  => 'Inconnu',
+      1  => 'Moyenne',
+      2  => 'Pondérée centrale',
+      3  => 'Spot',
+      4  => 'Multi-spot',
+      5  => 'Multi-zone',
+      6  => 'Partielle',
+      255 => 'Autre',
+    ),
+    'WhiteBalance' => array(
+      0 => 'Auto',
+      1 => 'Manuel',
+    ),
+    'LightSource' => array(
+      0  => 'Inconnu',
+      1  => 'Lumière du jour',
+      2  => 'Fluorescent',
+      3  => 'Tungstène',
+      4  => 'Flash',
+      9  => 'Beau temps',
+      10 => 'Nuageux',
+      11 => 'Ombre',
+      17 => 'Lumière standard A',
+      18 => 'Lumière standard B',
+      19 => 'Lumière standard C',
+      20 => 'D55',
+      21 => 'D65',
+      22 => 'D75',
+      23 => 'D50',
+      255 => 'Autre',
+    ),
+    'Flash' => array(
+      0x00 => 'Pas de flash',
+      0x01 => 'Flash déclenché',
+      0x05 => 'Flash déclenché, retour non détecté',
+      0x07 => 'Flash déclenché, retour détecté',
+      0x08 => 'Flash non déclenché (auto)',
+      0x09 => 'Flash déclenché (auto)',
+      0x0D => 'Flash déclenché, auto, retour non détecté',
+      0x0F => 'Flash déclenché, auto, retour détecté',
+      0x10 => 'Pas de flash (fonction absente)',
+      0x18 => 'Pas de flash (auto, fonction absente)',
+      0x20 => 'Pas de flash (réduction yeux rouges)',
+      0x41 => 'Flash déclenché, réduction yeux rouges',
+      0x45 => 'Flash déclenché, réduction yeux rouges, retour non détecté',
+      0x47 => 'Flash déclenché, réduction yeux rouges, retour détecté',
+      0x49 => 'Flash déclenché, auto, réduction yeux rouges',
+      0x4D => 'Flash déclenché, auto, réduction yeux rouges, retour non détecté',
+      0x4F => 'Flash déclenché, auto, réduction yeux rouges, retour détecté',
+    ),
+    'ExposureMode' => array(
+      0 => 'Auto',
+      1 => 'Manuel',
+      2 => 'Bracketing auto',
+    ),
+    'SceneCaptureType' => array(
+      0 => 'Standard',
+      1 => 'Paysage',
+      2 => 'Portrait',
+      3 => 'Nuit',
+    ),
+    'GainControl' => array(
+      0 => 'Aucun',
+      1 => 'Faible gain +',
+      2 => 'Fort gain +',
+      3 => 'Faible gain -',
+      4 => 'Fort gain -',
+    ),
+    'Contrast' => array(
+      0 => 'Normal',
+      1 => 'Doux',
+      2 => 'Fort',
+    ),
+    'Saturation' => array(
+      0 => 'Normal',
+      1 => 'Faible',
+      2 => 'Élevée',
+    ),
+    'Sharpness' => array(
+      0 => 'Normal',
+      1 => 'Doux',
+      2 => 'Fort',
+    ),
+    'SubjectDistanceRange' => array(
+      0 => 'Inconnu',
+      1 => 'Macro',
+      2 => 'Courte distance',
+      3 => 'Longue distance',
+    ),
+    'ColorSpace' => array(
+      1     => 'sRGB',
+      65535 => 'Non calibré',
+    ),
+    'CustomRendered' => array(
+      0 => 'Normal',
+      1 => 'Personnalisé',
+    ),
+    'SensingMethod' => array(
+      1 => 'Non défini',
+      2 => 'Zone à une puce',
+      3 => 'Zone à deux puces',
+      4 => 'Zone à trois puces',
+      5 => 'Zone séquentielle couleur',
+      7 => 'Trilinéaire',
+      8 => 'Couleur séquentielle linéaire',
+    ),
+  );
+
+  if (!isset($maps[$key])) return $val;
+  $int = intval($val);
+  if (isset($maps[$key][$int])) {
+    return $maps[$key][$int] . ' (' . $val . ')';
+  }
+  return $val;
+}
+
+// ==================== EXTRACTION IPTC ====================
+
+function metadisplay_extract_iptc($image_path)
+{
+  $size = @getimagesize($image_path, $info);
+  if (!$size || !isset($info['APP13'])) return array();
+
+  $iptc = @iptcparse($info['APP13']);
+  if (!$iptc) return array();
+
+  $labels = array(
+    '2#005' => 'Titre',
+    '2#010' => 'Priorité',
+    '2#015' => 'Catégorie',
+    '2#020' => 'Catégories supp.',
+    '2#025' => 'Mots-clés',
+    '2#040' => 'Instructions spéciales',
+    '2#055' => 'Date de création',
+    '2#060' => 'Heure de création',
+    '2#080' => 'Auteur',
+    '2#085' => 'Titre auteur',
+    '2#090' => 'Ville',
+    '2#092' => 'Sous-localisation',
+    '2#095' => 'Province/État',
+    '2#100' => 'Code pays',
+    '2#101' => 'Pays',
+    '2#103' => 'Référence originale',
+    '2#105' => 'Titre court',
+    '2#110' => 'Crédit',
+    '2#115' => 'Source',
+    '2#116' => 'Copyright',
+    '2#120' => 'Légende',
+    '2#122' => 'Auteur légende',
+  );
+
+  $result = array();
+  foreach ($iptc as $tag => $values) {
+    if (!isset($labels[$tag])) continue;
+    $val = implode(', ', array_map(function($v) {
+      if (!mb_check_encoding($v, 'UTF-8')) {
+        $v = mb_convert_encoding($v, 'UTF-8', 'ISO-8859-1');
+      }
+      return $v;
+    }, $values));
+    if ($val !== '') $result[$labels[$tag]] = $val;
+  }
+
+  return $result;
 }
 
 // ==================== EXTRACTION XMP ====================
