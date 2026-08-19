@@ -1,9 +1,9 @@
 <?php
 /*
 Plugin Name: metadata_display
-Version: 1.3
-Description: Affiche toutes les métadonnées (Piwigo, IPTC , EXIF, XMP) d'une photo dans un popup
-Plugin URI:
+Version: auto
+Description: Affiche les métadonnées (Piwigo, IPTC , EXIF, XMP) d'une photo dans un popup
+Plugin URI: https://piwigo.org/ext/extension_view.php?eid=1075
 Author: Charles69
 Author URI:
 Has Settings: webmaster
@@ -12,6 +12,13 @@ Has Settings: webmaster
 //================== VERSIONS ===============================
 // historique des versions
 /*
+version 1.4 - 22/04/2026
+  présentation structurée par onglet
+  fenêtre déplaçable et redimensionnable
+  export des data en csv et json
+  affichage selon admin, user et guest
+  traduction Fr Uk
+
 version 1.3 - 20/04/2026
   ajouté IPTC
   modifé : remplacement des nombres standards par le texte correspondant
@@ -38,6 +45,133 @@ add_event_handler('loc_end_page_tail', 'metadisplay_add_assets');
 add_event_handler('loc_end_picture',   'metadisplay_picture_button');
 add_event_handler('ws_add_methods',    'metadisplay_ws_add_methods');
 
+// ==================== INTERNATIONALISATION ====================
+
+function metadisplay_is_fr()
+{
+  global $user;
+  return isset($user['language']) && substr($user['language'], 0, 2) === 'fr';
+}
+
+function metadisplay_piwigo_labels($is_fr)
+{
+  return $is_fr ? array(
+    'file'           => 'Fichier',
+    'title'          => 'Titre',
+    'author'         => 'Auteur',
+    'date_creation'  => 'Date de création',
+    'date_available' => 'Disponible depuis',
+    'comment'        => 'Commentaire',
+    'width_piwigo'   => 'Largeur (Piwigo)',
+    'height_piwigo'  => 'Hauteur (Piwigo)',
+    'path'           => 'Chemin',
+    'width_real'     => 'Largeur réelle',
+    'height_real'    => 'Hauteur réelle',
+  ) : array(
+    'file'           => 'File',
+    'title'          => 'Title',
+    'author'         => 'Author',
+    'date_creation'  => 'Creation date',
+    'date_available' => 'Available since',
+    'comment'        => 'Comment',
+    'width_piwigo'   => 'Width (Piwigo)',
+    'height_piwigo'  => 'Height (Piwigo)',
+    'path'           => 'Path',
+    'width_real'     => 'Actual width',
+    'height_real'    => 'Actual height',
+  );
+}
+
+function metadisplay_iptc_labels($is_fr)
+{
+  return $is_fr ? array(
+    '2#005' => 'Titre',
+    '2#010' => 'Priorité',
+    '2#015' => 'Catégorie',
+    '2#020' => 'Catégories supp.',
+    '2#025' => 'Mots-clés',
+    '2#040' => 'Instructions spéciales',
+    '2#055' => 'Date de création',
+    '2#060' => 'Heure de création',
+    '2#080' => 'Auteur',
+    '2#085' => 'Titre auteur',
+    '2#090' => 'Ville',
+    '2#092' => 'Sous-localisation',
+    '2#095' => 'Province/État',
+    '2#100' => 'Code pays',
+    '2#101' => 'Pays',
+    '2#103' => 'Référence originale',
+    '2#105' => 'Titre court',
+    '2#110' => 'Crédit',
+    '2#115' => 'Source',
+    '2#116' => 'Copyright',
+    '2#120' => 'Légende',
+    '2#122' => 'Auteur légende',
+  ) : array(
+    '2#005' => 'Title',
+    '2#010' => 'Priority',
+    '2#015' => 'Category',
+    '2#020' => 'Suppl. categories',
+    '2#025' => 'Keywords',
+    '2#040' => 'Special instructions',
+    '2#055' => 'Creation date',
+    '2#060' => 'Creation time',
+    '2#080' => 'Author',
+    '2#085' => 'Author title',
+    '2#090' => 'City',
+    '2#092' => 'Sub-location',
+    '2#095' => 'Province/State',
+    '2#100' => 'Country code',
+    '2#101' => 'Country',
+    '2#103' => 'Original reference',
+    '2#105' => 'Headline',
+    '2#110' => 'Credit',
+    '2#115' => 'Source',
+    '2#116' => 'Copyright',
+    '2#120' => 'Caption',
+    '2#122' => 'Caption author',
+  );
+}
+
+function metadisplay_js_i18n($is_fr)
+{
+  return $is_fr ? array(
+    'tab_location'   => '🌍 Localisation',
+    'modal_prefix'   => 'Métadonnées — ',
+    'search_exif'    => '🔍 Filtrer les données EXIF…',
+    'search_xmp'     => '🔍 Filtrer les balises XMP…',
+    'gps_section'    => '📍 Coordonnées GPS',
+    'faces_section'  => '👤 Visages tagués',
+    'xmp_structured' => 'Balises XMP structurées',
+    'xmp_raw_title'  => 'XMP brut',
+    'col_name'       => 'Nom',
+    'col_cx'         => 'Centre X',
+    'col_cy'         => 'Centre Y',
+    'col_w'          => 'Largeur',
+    'col_h'          => 'Hauteur',
+    'export_label'   => 'Exporter :',
+    'no_data'        => 'Aucune donnée',
+    'close'          => 'Fermer',
+  ) : array(
+    'tab_location'   => '🌍 Location',
+    'modal_prefix'   => 'Metadata — ',
+    'search_exif'    => '🔍 Filter EXIF data…',
+    'search_xmp'     => '🔍 Filter XMP tags…',
+    'gps_section'    => '📍 GPS Coordinates',
+    'faces_section'  => '👤 Tagged faces',
+    'xmp_structured' => 'Structured XMP tags',
+    'xmp_raw_title'  => 'Raw XMP',
+    'col_name'       => 'Name',
+    'col_cx'         => 'Center X',
+    'col_cy'         => 'Center Y',
+    'col_w'          => 'Width',
+    'col_h'          => 'Height',
+    'export_label'   => 'Export:',
+    'no_data'        => 'No data',
+    'close'          => 'Close',
+  );
+}
+
 // ==================== INIT ====================
 
 function metadisplay_init()
@@ -50,8 +184,10 @@ function metadisplay_init()
 function metadisplay_add_assets()
 {
   global $template;
+  $i18n_json = json_encode(metadisplay_js_i18n(metadisplay_is_fr()), JSON_UNESCAPED_UNICODE);
   $template->append('footer_elements', '
   <link rel="stylesheet" href="plugins/metadata_display/template/metadata.css">
+  <script>window.metadisplayI18n = ' . $i18n_json . ';</script>
   <script src="plugins/metadata_display/metadata.js"></script>
   ');
 }
@@ -60,21 +196,38 @@ function metadisplay_add_assets()
 
 function metadisplay_picture_button()
 {
-  global $template, $picture, $user;
-
-  if (!is_admin()) return;
-
+  global $template, $picture, $user, $conf;
+ 
+  // ── Vérification d'accès ─────────────────────────────────
+  $access = isset($conf['metadisplay_access']) ? $conf['metadisplay_access'] : 'admin';
+ 
+  $authorized = false;
+  switch ($access) {
+    case 'admin':
+      $authorized = is_admin();
+      break;
+    case 'registered':
+      $authorized = !is_a_guest();
+      break;
+    case 'all':
+      $authorized = true;
+      break;
+  }
+ 
+  if (!$authorized) return;
+ 
+  // ── Suite inchangée ──────────────────────────────────────
   $ajax_url = get_root_url() . 'ws.php?format=json&method=metadata.getAll&image_id=' . $picture['current']['id'];
-
+ 
   $template->set_template_dir(METADISPLAY_PATH . 'template/');
   $template->assign('METADISPLAY_AJAX_URL', $ajax_url);
-
+ 
   if ($user['theme'] == 'bootstrapdefault' || $user['theme'] == 'bootstrap_darkroom') {
     $tpl_file = 'metadata_button_Bootstrap.tpl';
   } else {
     $tpl_file = 'metadata_button.tpl';
   }
-
+ 
   $template->set_filename('metadisplay_button', $tpl_file);
   $template->concat('PLUGIN_PICTURE_ACTIONS', $template->parse('metadisplay_button', true));
 }
@@ -110,24 +263,27 @@ WHERE id = ' . intval($params['image_id']);
   $image_path = PHPWG_ROOT_PATH . $row['path'];
   if (!file_exists($image_path)) return new PwgError(404, 'Image file not found');
 
+  $is_fr = metadisplay_is_fr();
+  $lbl   = metadisplay_piwigo_labels($is_fr);
+
   // --- Infos Piwigo ---
   $piwigo = array_filter(array(
-    'Fichier'              => $row['file'],
-    'Titre'                => $row['name'],
-    'Auteur'               => $row['author'],
-    'Date de création'     => $row['date_creation'],
-    'Disponible depuis'    => $row['date_available'],
-    'Commentaire'          => $row['comment'],
-    'Largeur (Piwigo)'     => $row['width']  ? $row['width']  . ' px' : null,
-    'Hauteur (Piwigo)'     => $row['height'] ? $row['height'] . ' px' : null,
-    'Chemin'               => $row['path'],
+    $lbl['file']           => $row['file'],
+    $lbl['title']          => $row['name'],
+    $lbl['author']         => $row['author'],
+    $lbl['date_creation']  => $row['date_creation'],
+    $lbl['date_available'] => $row['date_available'],
+    $lbl['comment']        => $row['comment'],
+    $lbl['width_piwigo']   => $row['width']  ? $row['width']  . ' px' : null,
+    $lbl['height_piwigo']  => $row['height'] ? $row['height'] . ' px' : null,
+    $lbl['path']           => $row['path'],
   ));
 
   // --- Dimensions réelles ---
   $size = @getimagesize($image_path);
   if ($size) {
-    $piwigo['Largeur réelle'] = $size[0] . ' px';
-    $piwigo['Hauteur réelle'] = $size[1] . ' px';
+    $piwigo[$lbl['width_real']]  = $size[0] . ' px';
+    $piwigo[$lbl['height_real']] = $size[1] . ' px';
   }
 
   // --- EXIF complet (par section) ---
@@ -172,7 +328,7 @@ WHERE id = ' . intval($params['image_id']);
   $gps = metadisplay_extract_gps($image_path);
 
   // --- IPTC ---
-  $iptc = metadisplay_extract_iptc($image_path);
+  $iptc = metadisplay_extract_iptc($image_path, $is_fr);
 
   return array(
     'image_id' => intval($params['image_id']),
@@ -476,7 +632,7 @@ function metadisplay_translate_exif_value($key, $val)
 
 // ==================== EXTRACTION IPTC ====================
 
-function metadisplay_extract_iptc($image_path)
+function metadisplay_extract_iptc($image_path, $is_fr = true)
 {
   $size = @getimagesize($image_path, $info);
   if (!$size || !isset($info['APP13'])) return array();
@@ -484,30 +640,7 @@ function metadisplay_extract_iptc($image_path)
   $iptc = @iptcparse($info['APP13']);
   if (!$iptc) return array();
 
-  $labels = array(
-    '2#005' => 'Titre',
-    '2#010' => 'Priorité',
-    '2#015' => 'Catégorie',
-    '2#020' => 'Catégories supp.',
-    '2#025' => 'Mots-clés',
-    '2#040' => 'Instructions spéciales',
-    '2#055' => 'Date de création',
-    '2#060' => 'Heure de création',
-    '2#080' => 'Auteur',
-    '2#085' => 'Titre auteur',
-    '2#090' => 'Ville',
-    '2#092' => 'Sous-localisation',
-    '2#095' => 'Province/État',
-    '2#100' => 'Code pays',
-    '2#101' => 'Pays',
-    '2#103' => 'Référence originale',
-    '2#105' => 'Titre court',
-    '2#110' => 'Crédit',
-    '2#115' => 'Source',
-    '2#116' => 'Copyright',
-    '2#120' => 'Légende',
-    '2#122' => 'Auteur légende',
-  );
+  $labels = metadisplay_iptc_labels($is_fr);
 
   $result = array();
   foreach ($iptc as $tag => $values) {
