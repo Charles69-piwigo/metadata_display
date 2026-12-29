@@ -9,9 +9,38 @@ Author URI:
 Has Settings: webmaster
 */
 
+/*
+ * Copyright (C) 2026 Charles69
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * Logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU General
+ * Public License publiée par la Free Software Foundation, en version 2 ou, à votre choix, toute
+ * version ultérieure. Il est distribué SANS AUCUNE GARANTIE. Texte complet : fichier LICENSE.
+ */
+
 //================== VERSIONS ===============================
 // historique des versions
 /*
+version 2.0 - 29/12/2026 (regroupe 1.4.1, 1.4.2 et 1.4.3)
+  compatible Piwigo 16.5 et 17
+  licence du plugin : GPL version 2 ou ultérieure (fichier LICENSE)
+  texte du bouton traduit (il était toujours en français)
+  garde dans les fichiers de langue, index.php ajouté dans template
+  Piwigo 17 / thème Macadamia : le bouton Métadonnées ne réagissait pas, le pied
+  de page de ce thème n'affiche pas « footer_elements ». Le script passe par le
+  chargeur du cœur (func_combine_script), affiché par tous les thèmes en 16 comme
+  en 17 ; bouton ajouté avec add_picture_button
+  Macadamia : icône visible (elle était blanche sur le fond blanc du menu) ;
+  après un changement de photo en plein écran, métadonnées de la photo affichée
+  script et style chargés seulement si le bouton est affiché
+  sécurité : la méthode web service metadata.getAll applique désormais le même
+  contrôle d'accès que le bouton (metadisplay_access) et ne renvoie les
+  métadonnées que si la photo est visible par l'utilisateur (albums autorisés
+  et niveau d'accès de la photo, via get_sql_condition_FandF comme le cœur de
+  Piwigo). Corrige une fuite : un visiteur pouvait lire métadonnées et chemin
+  de photos privées en énumérant les id (recommandations
+  github.com/Piwigo/Piwigo/wiki/Security-and-coding).
+
 version 1.4 - 22/04/2026
   présentation structurée par onglet
   fenêtre déplaçable et redimensionnable
@@ -41,7 +70,8 @@ define('METADISPLAY_ID',   basename(dirname(__FILE__)));
 define('METADISPLAY_PATH', PHPWG_PLUGINS_PATH . METADISPLAY_ID . '/');
 
 add_event_handler('init',              'metadisplay_init');
-add_event_handler('loc_end_page_tail', 'metadisplay_add_assets');
+add_event_handler('loc_begin_page_header', 'metadisplay_add_css');
+add_event_handler('loc_begin_page_tail', 'metadisplay_add_script');
 add_event_handler('loc_end_picture',   'metadisplay_picture_button');
 add_event_handler('ws_add_methods',    'metadisplay_ws_add_methods');
 
@@ -181,40 +211,61 @@ function metadisplay_init()
 
 // ==================== ASSETS ====================
 
-function metadisplay_add_assets()
+function metadisplay_add_css()
 {
-  global $template;
+  global $template, $page;
+  if (!isset($page['image_id']) || !metadisplay_user_authorized()) return;
+
+  $css = METADISPLAY_PATH . 'template/metadata.css';
+  $template->append('head_elements', '<link rel="stylesheet" href="' . $css . '?v=' . @filemtime($css) . '">');
+}
+
+function metadisplay_add_script()
+{
+  global $template, $page;
+  if (empty($page['metadisplay_button'])) return; // posé par metadisplay_picture_button
+
+  // Chargeur de scripts du cœur, et pas « footer_elements » : le thème Macadamia (Piwigo 17) ne l'affiche pas
+  $template->func_combine_script(array(
+    'id'      => 'metadata_display',
+    'load'    => 'footer',
+    'require' => 'jquery',
+    'path'    => 'plugins/' . METADISPLAY_ID . '/metadata.js',
+    'version' => @filemtime(METADISPLAY_PATH . 'metadata.js'),
+  ));
   $i18n_json = json_encode(metadisplay_js_i18n(metadisplay_is_fr()), JSON_UNESCAPED_UNICODE);
-  $template->append('footer_elements', '
-  <link rel="stylesheet" href="plugins/metadata_display/template/metadata.css">
-  <script>window.metadisplayI18n = ' . $i18n_json . ';</script>
-  <script src="plugins/metadata_display/metadata.js"></script>
-  ');
+  $template->block_footer_script(array(), 'window.metadisplayI18n = ' . $i18n_json . ';');
 }
 
 // ==================== BOUTON ====================
 
-function metadisplay_picture_button()
+// Contrôle d'accès : mêmes règles pour le bouton et pour la méthode web service
+// (recommandations Piwigo "Security and coding" : le contrôle d'accès ne doit
+// pas reposer uniquement sur l'affichage).
+function metadisplay_user_authorized()
 {
-  global $template, $picture, $user, $conf;
- 
-  // ── Vérification d'accès ─────────────────────────────────
+  global $conf;
+
   $access = isset($conf['metadisplay_access']) ? $conf['metadisplay_access'] : 'admin';
- 
-  $authorized = false;
+
   switch ($access) {
     case 'admin':
-      $authorized = is_admin();
-      break;
+      return is_admin();
     case 'registered':
-      $authorized = !is_a_guest();
-      break;
+      return !is_a_guest();
     case 'all':
-      $authorized = true;
-      break;
+      return true;
   }
- 
-  if (!$authorized) return;
+
+  return false;
+}
+
+function metadisplay_picture_button()
+{
+  global $template, $picture, $user, $page;
+
+  // ── Vérification d'accès ─────────────────────────────────
+  if (!metadisplay_user_authorized()) return;
  
   // ── Suite inchangée ──────────────────────────────────────
   $ajax_url = get_root_url() . 'ws.php?format=json&method=metadata.getAll&image_id=' . $picture['current']['id'];
@@ -229,7 +280,8 @@ function metadisplay_picture_button()
   }
  
   $template->set_filename('metadisplay_button', $tpl_file);
-  $template->concat('PLUGIN_PICTURE_ACTIONS', $template->parse('metadisplay_button', true));
+  $template->add_picture_button($template->parse('metadisplay_button', true));
+  $page['metadisplay_button'] = true;
 }
 
 // ==================== WEB SERVICE ====================
@@ -249,13 +301,32 @@ function metadisplay_ws_add_methods($arr)
 
 function metadisplay_ws_get_all($params, &$service)
 {
+  global $conf;
+
   if (empty($params['image_id']))
     return new PwgError(WS_ERR_INVALID_PARAM, 'Missing image_id');
 
+  // ── Contrôle d'accès : mêmes règles que le bouton ────────
+  if (!metadisplay_user_authorized())
+    return new PwgError(403, 'Access denied');
+
+  // ── La photo doit être visible par l'utilisateur ─────────
+  // Jointure sur les albums et filtres du cœur de Piwigo (albums interdits au
+  // niveau d'accès insuffisant), comme le fait picture.php pour une photo.
   $query = '
-SELECT id, path, file, name, date_creation, date_available, author, comment, width, height
-FROM ' . IMAGES_TABLE . '
-WHERE id = ' . intval($params['image_id']);
+SELECT DISTINCT img.id, img.path, img.file, img.name, img.date_creation,
+  img.date_available, img.author, img.comment, img.width, img.height
+FROM ' . IMAGES_TABLE . ' AS img
+  INNER JOIN ' . IMAGE_CATEGORY_TABLE . ' AS ic ON ic.image_id = img.id
+' . get_sql_condition_FandF(
+    array(
+      'forbidden_categories' => 'ic.category_id',
+      'forbidden_images' => 'img.id',
+    ),
+    "\n  AND "
+  ) . '
+WHERE img.id = ' . intval($params['image_id']) . '
+LIMIT 1';
 
   $row = pwg_db_fetch_assoc(pwg_query($query));
   if (!$row) return new PwgError(404, 'Image not found');

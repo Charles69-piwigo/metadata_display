@@ -12,6 +12,7 @@ Thumbs.db
 
 # Doc interne (local uniquement)
 STRUCTURE.md
+CLAUDE.md
 
 # Dumps SQL
 *.sql
@@ -21,3 +22,4 @@ STRUCTURE.md
 
 # Script de génération des ZIP de release
 generate-release-zip.ps1
+.playwright-mcp/

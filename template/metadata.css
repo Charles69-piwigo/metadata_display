@@ -6,6 +6,14 @@
   pointer-events: none;
 }
 
+/* Macadamia (Piwigo 17) : ligne du menu de la roue dentée, sur fond clair */
+.macadam-actions-zone #metadisplay_btn svg {
+  fill: currentColor;
+  width: 20px;
+  height: 20px;
+  margin-right: 0 !important;
+}
+
 /* ── Overlay ─────────────────────────────────────────────── */
 .metadisplay-overlay {
   position: fixed;

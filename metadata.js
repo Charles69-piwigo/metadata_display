@@ -7,11 +7,15 @@
     var $ = window.jQuery;
     if (!$) return false;
 
-    var i18n = window.metadisplayI18n || {};
+    var i18n = {}; // lu au clic : la configuration est écrite dans la page après ce script
 
     $(document).on('click', '#metadisplay_btn', function(e) {
       e.preventDefault();
+      i18n = window.metadisplayI18n || {};
       var ajaxUrl = $(this).data('ajax-url');
+      // Macadamia (Piwigo 17) : son plein écran change de photo sans recharger la page
+      var activeThumb = document.querySelector('.macadam-picture-container .strip-thumb-item.active');
+      if (activeThumb) ajaxUrl = ajaxUrl.replace(/image_id=\d+/, 'image_id=' + activeThumb.dataset.imageId);
       var $btn = $(this);
       $btn.addClass('metadisplay-loading');
       $.ajax({
