@@ -26,6 +26,8 @@ Plugin [Piwigo](https://piwigo.org) qui affiche toutes les métadonnées d'une p
 
 Copyright (C) 2026 Charles69. GNU General Public License, version 2 ou, à votre choix, toute version ultérieure : voir `LICENSE`.
 
+Toute contribution est acceptée sous la licence du plugin (GPL version 2 ou ultérieure).
+
 ---
 
 ## English
@@ -51,3 +53,5 @@ Copyright (C) 2026 Charles69. GNU General Public License, version 2 ou, à votre
 ### License
 
 Copyright (C) 2026 Charles69. GNU General Public License, version 2 or, at your option, any later version: see `LICENSE`.
+
+Any contribution is accepted under the plugin's license (GPL version 2 or later).
